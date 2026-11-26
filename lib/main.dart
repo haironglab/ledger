@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'data/db/app_database.dart';
+import 'ui/home_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,14 +20,11 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: '记账本',
-      home: Scaffold(
-        appBar: AppBar(title: const Text('明细')),
-        body: const Center(child: Text('本月暂无账单，点击右下角 + 记一笔')),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () {},
-          child: const Icon(Icons.add),
-        ),
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF26A69A)),
+        useMaterial3: true,
       ),
+      home: const HomeShell(),
     );
   }
 }

@@ -1,0 +1,280 @@
+import 'package:fl_chart/fl_chart.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/dao/ledger_repository.dart';
+import '../models/summary.dart';
+import '../utils/icons.dart';
+import '../utils/money.dart';
+import 'month_switcher.dart';
+
+class StatsPage extends StatefulWidget {
+  final int year;
+  final int month;
+  final void Function(int year, int month) onMonthChanged;
+
+  const StatsPage({
+    super.key,
+    required this.year,
+    required this.month,
+    required this.onMonthChanged,
+  });
+
+  @override
+  State<StatsPage> createState() => StatsPageState();
+}
+
+class StatsPageState extends State<StatsPage> {
+  final LedgerRepository _repo = LedgerRepository.instance;
+
+  String _statsType = 'expense'; // 默认看支出
+  MonthlySummary _summary = MonthlySummary.empty;
+  List<CategoryAggregate> _aggregates = const [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    reload();
+  }
+
+  @override
+  void didUpdateWidget(covariant StatsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.year != widget.year || oldWidget.month != widget.month) {
+      reload();
+    }
+  }
+
+  Future<void> reload() async {
+    setState(() => _loading = true);
+    final results = await Future.wait([
+      _repo.categoryAggregates(
+        year: widget.year,
+        month: widget.month,
+        type: _statsType,
+      ),
+      _repo.monthlySummary(widget.year, widget.month),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _aggregates = results[0] as List<CategoryAggregate>;
+      _summary = results[1] as MonthlySummary;
+      _loading = false;
+    });
+  }
+
+  int get _totalCents => _aggregates.fold(0, (sum, a) => sum + a.totalCents);
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 88),
+      children: [
+        MonthSwitcher(
+          year: widget.year,
+          month: widget.month,
+          onChanged: widget.onMonthChanged,
+        ),
+        _buildTypeSwitcher(),
+        _buildOverview(),
+        const SizedBox(height: 8),
+        _buildChartCard(),
+        const SizedBox(height: 8),
+        if (!_loading && _aggregates.isEmpty) _buildEmpty() else _buildRanking(),
+      ],
+    );
+  }
+
+  Widget _buildTypeSwitcher() {
+    return Center(
+      child: ToggleButtons(
+        isSelected: [_statsType == 'expense', _statsType == 'income'],
+        onPressed: (index) {
+          final type = index == 0 ? 'expense' : 'income';
+          if (type == _statsType) return;
+          setState(() => _statsType = type);
+          reload();
+        },
+        children: const [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 28),
+            child: Text('支出'),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 28),
+            child: Text('收入'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOverview() {
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Row(
+          children: [
+            _OverviewItem(label: '总支出', value: Money.centsToYuan(_summary.expenseCents)),
+            _OverviewItem(label: '总收入', value: Money.centsToYuan(_summary.incomeCents)),
+            _OverviewItem(label: '结余', value: Money.centsToYuan(_summary.balanceCents)),
+            _OverviewItem(label: '笔数', value: '${_summary.count}'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildChartCard() {
+    if (_loading) {
+      return const SizedBox(
+        height: 220,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_aggregates.isEmpty) {
+      return const SizedBox(height: 120);
+    }
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('分类占比', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 200,
+              child: PieChart(
+                PieChartData(
+                  sectionsSpace: 2,
+                  centerSpaceRadius: 40,
+                  sections: _buildSections(),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<PieChartSectionData> _buildSections() {
+    return _aggregates.map((a) {
+      final percent = _totalCents == 0 ? 0.0 : a.totalCents / _totalCents * 100;
+      return PieChartSectionData(
+        value: a.totalCents.toDouble(),
+        color: Color(a.category.color),
+        title: percent >= 5 ? '${percent.toStringAsFixed(0)}%' : '',
+        radius: 56,
+        titleStyle: const TextStyle(
+          fontSize: 12,
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+        ),
+      );
+    }).toList();
+  }
+
+  Widget _buildEmpty() {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Center(
+        child: Text(
+          _statsType == 'expense' ? '本月暂无支出数据' : '本月暂无收入数据',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRanking() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('分类排行', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          ..._aggregates.map(_buildRankItem),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRankItem(CategoryAggregate a) {
+    final percent = _totalCents == 0 ? 0.0 : a.totalCents / _totalCents * 100;
+    final color = Color(a.category.color);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: color.withValues(alpha: 0.15),
+            child: Icon(categoryIcon(a.category.icon), color: color, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text(a.category.name)),
+                    Text(
+                      Money.centsToYuan(a.totalCents),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: percent / 100,
+                    minHeight: 6,
+                    backgroundColor: color.withValues(alpha: 0.12),
+                    valueColor: AlwaysStoppedAnimation<Color>(color),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${percent.toStringAsFixed(1)}% · ${a.count} 笔',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OverviewItem extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _OverviewItem({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}
