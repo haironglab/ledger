@@ -36,11 +36,17 @@ lib/
   main.dart                    # 入口：初始化数据库 → runApp
   data/
     db/app_database.dart       # SQLite 单例封装：建表、索引、种子分类
+    dao/ledger_repository.dart # 数据访问层：增删改查、汇总、分类聚合
+  models/                      # Category / Transaction / Summary 实体
+  ui/                          # 页面：明细、统计、记一笔、主框架
+  utils/                       # 金额、日期、图标工具
 docs/
   mvp_spec.md                  # MVP 规格与验收基线
-  development_todo.md          # 开发任务清单（进行中）
+  development_todo.md          # 开发任务清单
 test/
-  widget_test.dart             # 冒烟测试
+  widget_test.dart             # 主框架冒烟测试
+  money_test.dart              # 金额工具单元测试
+  date_util_test.dart          # 日期工具单元测试
 ```
 
 ## 开发约定（关键约束）
@@ -56,5 +62,8 @@ test/
 ## 当前进度
 
 - ✅ 数据库层：建表、索引、外键、13 项默认分类种子数据
-- ✅ 最小 UI 骨架：`MyApp` 明细页空状态 + FAB
-- ⬜ 数据模型 / DAO、记一笔、明细列表、统计看板（见 [`docs/development_todo.md`](docs/development_todo.md)）
+- ✅ 数据模型 / Repository：增删改查、月度汇总、分类聚合
+- ✅ 记一笔页面：新增/编辑复用、分类网格、金额校验、日期选择
+- ✅ 账单明细：月份切换、汇总卡、筛选条、日期分组、左滑/长按删除
+- ✅ 统计看板：`fl_chart` 饼图 + 分类排行
+- ⬜ Repository 集成测试、更多 Widget 测试、真机验收（见 [`docs/development_todo.md`](docs/development_todo.md)）
