@@ -6,6 +6,8 @@ import '../models/transaction.dart';
 import '../utils/date_util.dart';
 import '../utils/icons.dart';
 import '../utils/money.dart';
+import '../utils/motion.dart';
+import 'pressable.dart';
 
 /// 记一笔页面：新增与编辑复用。
 ///
@@ -192,15 +194,24 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: FilledButton(
-            onPressed: _saving ? null : _save,
-            child: _saving
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('保存'),
+          child: PressableScale(
+            enabled: !_saving,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              onPressed: _saving ? null : _save,
+              child: _saving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('保存'),
+            ),
           ),
         ),
       ),
@@ -255,37 +266,46 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
   Widget _categoryCell(Category category) {
     final selected = category.id == _selectedCategoryId;
     final color = Color(category.color);
-    return InkWell(
-      onTap: () => setState(() => _selectedCategoryId = category.id),
-      borderRadius: BorderRadius.circular(12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: selected ? color : color.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
+    return PressableScale(
+      child: InkWell(
+        onTap: () => setState(() => _selectedCategoryId = category.id),
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: Motion.quick,
+              curve: Motion.easeOut,
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: selected ? color : color.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: AnimatedScale(
+                scale: selected ? 1.08 : 1.0,
+                duration: Motion.quick,
+                curve: Motion.easeOut,
+                child: Icon(
+                  categoryIcon(category.icon),
+                  color: selected ? Colors.white : color,
+                  size: 24,
+                ),
+              ),
             ),
-            child: Icon(
-              categoryIcon(category.icon),
-              color: selected ? Colors.white : color,
-              size: 24,
+            const SizedBox(height: 6),
+            Text(
+              category.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                color: selected ? color : null,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            category.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              color: selected ? color : null,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -294,11 +314,23 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
     return TextField(
       controller: _amountController,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      decoration: const InputDecoration(
+      style: Theme.of(context)
+          .textTheme
+          .headlineMedium
+          ?.copyWith(fontWeight: FontWeight.w600),
+      decoration: InputDecoration(
         labelText: '金额',
         prefixText: '¥ ',
-        border: OutlineInputBorder(),
+        prefixStyle: Theme.of(context)
+            .textTheme
+            .titleLarge
+            ?.copyWith(color: Theme.of(context).colorScheme.primary),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
         hintText: '0.00',
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'add_edit_transaction_page.dart';
+import 'routes.dart';
 import 'stats_page.dart';
 import 'transactions_page.dart';
 
@@ -38,7 +39,7 @@ class _HomeShellState extends State<HomeShell> {
 
   Future<void> _openAdd() async {
     final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const AddEditTransactionPage()),
+      slideUpRoute(const AddEditTransactionPage()),
     );
     if (saved == true) {
       _transactionsKey.currentState?.reload();

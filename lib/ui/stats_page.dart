@@ -5,6 +5,7 @@ import '../data/dao/ledger_repository.dart';
 import '../models/summary.dart';
 import '../utils/icons.dart';
 import '../utils/money.dart';
+import '../utils/motion.dart';
 import 'month_switcher.dart';
 
 class StatsPage extends StatefulWidget {
@@ -148,11 +149,19 @@ class StatsPageState extends State<StatsPage> {
             const SizedBox(height: 16),
             SizedBox(
               height: 200,
-              child: PieChart(
-                PieChartData(
-                  sectionsSpace: 2,
-                  centerSpaceRadius: 40,
-                  sections: _buildSections(),
+              child: TweenAnimationBuilder<double>(
+                key: ValueKey('$_statsType-${widget.year}-${widget.month}'),
+                tween: Tween(begin: 0, end: 1),
+                duration: reduceMotion(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 400),
+                curve: Motion.easeOut,
+                builder: (context, progress, child) => PieChart(
+                  PieChartData(
+                    sectionsSpace: 2,
+                    centerSpaceRadius: 40,
+                    sections: _buildSections(progress),
+                  ),
                 ),
               ),
             ),
@@ -162,13 +171,14 @@ class StatsPageState extends State<StatsPage> {
     );
   }
 
-  List<PieChartSectionData> _buildSections() {
+  List<PieChartSectionData> _buildSections(double progress) {
     return _aggregates.map((a) {
       final percent = _totalCents == 0 ? 0.0 : a.totalCents / _totalCents * 100;
+      final showTitle = progress >= 0.99 && percent >= 5;
       return PieChartSectionData(
-        value: a.totalCents.toDouble(),
+        value: a.totalCents.toDouble() * progress,
         color: Color(a.category.color),
-        title: percent >= 5 ? '${percent.toStringAsFixed(0)}%' : '',
+        title: showTitle ? '${percent.toStringAsFixed(0)}%' : '',
         radius: 56,
         titleStyle: const TextStyle(
           fontSize: 12,
@@ -231,13 +241,20 @@ class StatsPageState extends State<StatsPage> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: percent / 100,
-                    minHeight: 6,
-                    backgroundColor: color.withValues(alpha: 0.12),
-                    valueColor: AlwaysStoppedAnimation<Color>(color),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: percent / 100),
+                  duration: reduceMotion(context)
+                      ? Duration.zero
+                      : Motion.standard,
+                  curve: Motion.easeOut,
+                  builder: (context, value, child) => ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: value,
+                      minHeight: 6,
+                      backgroundColor: color.withValues(alpha: 0.12),
+                      valueColor: AlwaysStoppedAnimation<Color>(color),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -267,11 +284,19 @@ class _OverviewItem extends StatelessWidget {
         children: [
           Text(label, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 4),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+          AnimatedSwitcher(
+            duration: Motion.quick,
+            switchInCurve: Motion.easeOut,
+            switchOutCurve: Motion.easeOut,
+            transitionBuilder: (child, animation) =>
+                FadeTransition(opacity: animation, child: child),
+            child: Text(
+              value,
+              key: ValueKey(value),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
           ),
         ],
       ),

@@ -23,6 +23,7 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF26A69A)),
         useMaterial3: true,
+        appBarTheme: const AppBarTheme(centerTitle: true),
       ),
       home: const HomeShell(),
     );

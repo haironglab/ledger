@@ -7,8 +7,11 @@ import '../models/transaction.dart';
 import '../utils/date_util.dart';
 import '../utils/icons.dart';
 import '../utils/money.dart';
+import '../utils/motion.dart';
 import 'add_edit_transaction_page.dart';
 import 'month_switcher.dart';
+import 'pressable.dart';
+import 'routes.dart';
 
 class TransactionsPage extends StatefulWidget {
   final int year;
@@ -80,7 +83,7 @@ class TransactionsPageState extends State<TransactionsPage> {
 
   Future<void> _openEdit(TransactionRecord record) async {
     final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => AddEditTransactionPage(initial: record)),
+      slideUpRoute(AddEditTransactionPage(initial: record)),
     );
     if (saved == true) reload();
   }
@@ -180,9 +183,20 @@ class TransactionsPageState extends State<TransactionsPage> {
     }
     if (_transactions.isEmpty) {
       return Center(
-        child: Text(
-          '本月暂无账单，点击右下角 + 记一笔',
-          style: Theme.of(context).textTheme.bodyMedium,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.receipt_long,
+              size: 56,
+              color: Theme.of(context).colorScheme.outline,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '本月暂无账单，点击右下角 + 记一笔',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ],
         ),
       );
     }
@@ -249,23 +263,25 @@ class TransactionsPageState extends State<TransactionsPage> {
         padding: const EdgeInsets.only(right: 24),
         child: const Icon(Icons.delete, color: Colors.white),
       ),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: color.withValues(alpha: 0.15),
-          child: Icon(categoryIcon(item.category.icon), color: color, size: 20),
-        ),
-        title: Text(item.category.name),
-        subtitle: t.note.isEmpty ? null : Text(t.note),
-        trailing: Text(
-          Money.signed(t.amountCents, t.type),
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: amountColor,
+      child: PressableScale(
+        child: ListTile(
+          leading: CircleAvatar(
+            backgroundColor: color.withValues(alpha: 0.15),
+            child: Icon(categoryIcon(item.category.icon), color: color, size: 20),
           ),
+          title: Text(item.category.name),
+          subtitle: t.note.isEmpty ? null : Text(t.note),
+          trailing: Text(
+            Money.signed(t.amountCents, t.type),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: amountColor,
+            ),
+          ),
+          onTap: () => _openEdit(t),
+          onLongPress: () => _delete(t),
         ),
-        onTap: () => _openEdit(t),
-        onLongPress: () => _delete(t),
       ),
     );
   }
@@ -297,29 +313,36 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Row(
-          children: [
-            _SummaryItem(
-              label: '总支出',
-              value: Money.centsToYuan(summary.expenseCents),
-              color: Colors.red.shade600,
-            ),
-            _SummaryItem(
-              label: '总收入',
-              value: Money.centsToYuan(summary.incomeCents),
-              color: Colors.teal.shade600,
-            ),
-            _SummaryItem(
-              label: '结余',
-              value: Money.centsToYuan(summary.balanceCents),
-              color: summary.balanceCents < 0 ? Colors.red.shade600 : Colors.teal.shade700,
-            ),
-          ],
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [scheme.primaryContainer, scheme.secondaryContainer],
         ),
+      ),
+      child: Row(
+        children: [
+          _SummaryItem(
+            label: '总支出',
+            value: Money.centsToYuan(summary.expenseCents),
+            color: Colors.red.shade600,
+          ),
+          _SummaryItem(
+            label: '总收入',
+            value: Money.centsToYuan(summary.incomeCents),
+            color: Colors.teal.shade600,
+          ),
+          _SummaryItem(
+            label: '结余',
+            value: Money.centsToYuan(summary.balanceCents),
+            color: summary.balanceCents < 0 ? Colors.red.shade600 : Colors.teal.shade700,
+          ),
+        ],
       ),
     );
   }
@@ -339,12 +362,20 @@ class _SummaryItem extends StatelessWidget {
         children: [
           Text(label, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 4),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                ),
+          AnimatedSwitcher(
+            duration: Motion.quick,
+            switchInCurve: Motion.easeOut,
+            switchOutCurve: Motion.easeOut,
+            transitionBuilder: (child, animation) =>
+                FadeTransition(opacity: animation, child: child),
+            child: Text(
+              value,
+              key: ValueKey(value),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
           ),
         ],
       ),
