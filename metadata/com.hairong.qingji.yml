@@ -1,0 +1,26 @@
+# F-Droid 元数据（提交到 fdroiddata 仓库：metadata/com.hairong.qingji.yml）
+
+Categories:
+  - Money
+License: GPL-3.0-only
+AuthorName: ndopen
+SourceCode: https://github.com/ndopen/qingji
+IssueTracker: https://github.com/ndopen/qingji/issues
+Changelog: https://github.com/ndopen/qingji/releases
+
+AutoName: 轻记
+Summary: 纯本地、无广告、无需登录的个人记账应用
+
+RepoType: git
+Repo: https://github.com/ndopen/qingji
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 1
+    commit: v1.0.0
+    output: build/app/outputs/flutter-apk/app-release.apk
+    srclibs:
+      - flutter@3.50.1
+    build:
+      - $$flutter$$/bin/flutter pub get
+      - $$flutter$$/bin/flutter build apk --release

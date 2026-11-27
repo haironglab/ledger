@@ -60,6 +60,8 @@ lib/
   models/                      # Category / Transaction / Summary 实体
   ui/                          # 页面：明细、统计、记一笔、主框架
   utils/                       # 金额、日期、图标、动效工具
+fastlane/metadata/android/     # 应用商店描述（中/英）
+metadata/                      # F-Droid 构建元数据
 docs/
   mvp_spec.md                  # MVP 规格与验收基线
   development_todo.md          # 开发任务清单
@@ -82,3 +84,9 @@ test/                          # 单元测试与 Widget 测试
 - **日期**：`occurred_at` 按设备本地日期存储（`YYYY-MM-DD`），避免 UTC 时区偏移导致凌晨记账落入前一天/上月。
 - **分类**：MVP 内置 13 项分类（支出 8 + 收入 5），不开放增删改。
 - **动效**：统一使用强 ease-out 曲线、300ms 以内时长，并遵循系统「移除动画」设置。
+
+## 许可证
+
+本项目基于 [GPL-3.0](LICENSE) 开源。
+
+应用描述（用于 F-Droid / 应用商店）见 `fastlane/metadata/android/`，F-Droid 构建元数据见 `metadata/com.hairong.qingji.yml`。

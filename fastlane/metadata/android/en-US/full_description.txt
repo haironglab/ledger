@@ -1,0 +1,17 @@
+QingJi is a local-first, ad-free personal expense tracker that helps you record every transaction with ease.
+
+<b>Features</b>
+
+• Add entries: expense/income switch, built-in category grid, amount validation, date picker, optional note
+• Transactions: month switcher, monthly income/expense/balance summary, filter by type and category, grouped by date, swipe to delete
+• Statistics: monthly overview, category share pie chart, category ranking
+
+<b>Privacy &amp; Security</b>
+
+• All data stays on your device (SQLite); no account and no network access required
+• No personal data is collected or uploaded
+• Requests only minimal permissions
+
+<b>License</b>
+
+This app is free software released under the GPL-3.0 license. Source code is available on the project homepage.
