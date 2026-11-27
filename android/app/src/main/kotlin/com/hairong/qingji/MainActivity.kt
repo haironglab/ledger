@@ -1,4 +1,4 @@
-package com.example.ledger_app
+package com.hairong.qingji
 
 import io.flutter.embedding.android.FlutterActivity
 
