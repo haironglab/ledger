@@ -1,11 +1,11 @@
 {
-    "name": "ledger_app",
-    "short_name": "ledger_app",
+    "name": "轻记",
+    "short_name": "轻记",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "轻记：纯本地、轻量的个人记账 App。",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
