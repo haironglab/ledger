@@ -1,0 +1,6 @@
+# Copy to key.properties and fill with your Android upload/release key.
+# storeFile is absolute or relative to the android/ directory.
+storeFile=/path/to/release-key.jks
+storePassword=
+keyAlias=
+keyPassword=

@@ -27,8 +27,12 @@ flutter run         # 运行到已连接的 Android 设备/模拟器
 
 ## 构建发布包
 
+自签 APK 或提交 Google Play 前，将 [`android/key.properties.example`](android/key.properties.example) 复制为 `android/key.properties`，填入自己的签名密钥信息（Google Play 使用上传密钥）。`storeFile` 可用绝对路径或相对于 `android/` 的路径。不要提交配置、密码或 keystore。
+
+没有 `android/key.properties` 时，release 产物保持未签名，供 F-Droid 等渠道签名；本地试跑使用 `flutter run`，不要分发 debug 包。
+
 ```bash
-# 按 CPU 架构拆分的 release APK（可直接安装）
+# 按 CPU 架构拆分的 release APK（配置签名后可直接安装）
 flutter build apk --release --split-per-abi
 
 # 上架 Google Play 的 App Bundle
@@ -39,6 +43,7 @@ flutter build appbundle --release
 
 - `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（主流真机）
 - `build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（老设备）
+- `build/app/outputs/flutter-apk/app-x86_64-release.apk`（x86_64 设备或模拟器）
 - `build/app/outputs/bundle/release/app-release.aab`（上架用）
 
 ## 测试与检查
@@ -76,7 +81,9 @@ test/                          # 单元测试与 Widget 测试
 | 包名（applicationId） | `com.hairong.qingji` |
 | 版本 | `1.0.0+1` |
 
-> 注意：release 构建默认使用 debug 签名，仅可用于安装测试。正式上架前请在 `android/app/build.gradle.kts` 中配置自己的签名 keystore。
+发布前用 `apksigner verify --print-certs <APK>` 检查自签 APK 的证书，并在真机上用同渠道签名验证覆盖安装和账单保留。不同签名的包不能互相覆盖；不要为了换渠道而卸载有账单的版本。
+
+F-Droid 配方引用 `v1.0.0`。先验收候选提交，再创建并发布与配方匹配的标签，最后用 F-Droid 构建环境验证该版本。
 
 ## 设计约定
 
