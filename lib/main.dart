@@ -2,16 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/db/app_database.dart';
 import 'ui/home_shell.dart';
+import 'ui/ledger_load_error.dart';
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-
-  final db = await AppDatabase.instance.database;
-  final rows = await db.query('categories', orderBy: 'type, sort_order');
-  debugPrint('SQLite 初始化成功，当前分类数量: ${rows.length}');
-
-  runApp(const MyApp());
-}
+void main() => runApp(const MyApp());
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -25,7 +18,55 @@ class MyApp extends StatelessWidget {
         useMaterial3: true,
         appBarTheme: const AppBarTheme(centerTitle: true),
       ),
-      home: const HomeShell(),
+      home: const _LedgerStartup(),
+    );
+  }
+}
+
+class _LedgerStartup extends StatefulWidget {
+  const _LedgerStartup();
+
+  @override
+  State<_LedgerStartup> createState() => _LedgerStartupState();
+}
+
+class _LedgerStartupState extends State<_LedgerStartup> {
+  late Future<void> _startup = _openLedger();
+
+  Future<void> _openLedger() async {
+    try {
+      await AppDatabase.instance.database;
+    } catch (error) {
+      debugPrint('打开账本失败: $error');
+      rethrow;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: _startup,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.hasError) {
+          return Scaffold(
+            body: LedgerLoadError(
+              message: '无法打开本地账本，请重试。',
+              onRetry: () {
+                final startup = _openLedger();
+                setState(() {
+                  _startup = startup;
+                });
+              },
+            ),
+          );
+        }
+        return const HomeShell();
+      },
     );
   }
 }

@@ -8,6 +8,7 @@ import '../utils/icons.dart';
 import '../utils/money.dart';
 import '../utils/motion.dart';
 import 'confirm_delete_transaction.dart';
+import 'ledger_load_error.dart';
 import 'pressable.dart';
 
 /// 记一笔页面：新增与编辑复用。
@@ -33,7 +34,12 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
   List<Category> _categories = const [];
   int? _selectedCategoryId;
   bool _loadingCategories = true;
+  bool _categoriesLoadFailed = false;
+  int _categoriesRequest = 0;
   bool _saving = false;
+
+  bool get _canSave =>
+      !_saving && !_loadingCategories && !_categoriesLoadFailed;
 
   bool get _isEdit => widget.initial != null;
 
@@ -59,17 +65,32 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
   }
 
   Future<void> _loadCategories() async {
-    setState(() => _loadingCategories = true);
-    final categories = await _repo.categoriesOfType(_type);
-    if (!mounted) return;
+    final request = ++_categoriesRequest;
     setState(() {
-      _categories = categories;
-      final selectedValid = categories.any((c) => c.id == _selectedCategoryId);
-      if (!selectedValid) {
-        _selectedCategoryId = categories.isEmpty ? null : categories.first.id;
-      }
-      _loadingCategories = false;
+      _loadingCategories = true;
+      _categoriesLoadFailed = false;
     });
+    try {
+      final categories = await _repo.categoriesOfType(_type);
+      if (!mounted || request != _categoriesRequest) return;
+      setState(() {
+        _categories = categories;
+        final selectedValid = categories.any(
+          (c) => c.id == _selectedCategoryId,
+        );
+        if (!selectedValid) {
+          _selectedCategoryId = categories.isEmpty ? null : categories.first.id;
+        }
+        _loadingCategories = false;
+      });
+    } catch (error) {
+      debugPrint('读取分类失败: $error');
+      if (!mounted || request != _categoriesRequest) return;
+      setState(() {
+        _loadingCategories = false;
+        _categoriesLoadFailed = true;
+      });
+    }
   }
 
   void _onTypeChanged(String type) {
@@ -101,7 +122,7 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
   }
 
   Future<void> _save() async {
-    if (_saving || _loadingCategories) return;
+    if (!_canSave) return;
     final cents = Money.parseYuanToCents(_amountController.text);
     if (cents == null) {
       _showMessage('请输入大于 0、不超过 9,999,999.99 且最多两位小数的金额');
@@ -199,7 +220,7 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
                   borderRadius: BorderRadius.circular(16),
                 ),
               ),
-              onPressed: _saving || _loadingCategories ? null : _save,
+              onPressed: _canSave ? _save : null,
               child: _saving
                   ? const SizedBox(
                       width: 20,
@@ -239,6 +260,9 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
         height: 120,
         child: Center(child: CircularProgressIndicator()),
       );
+    }
+    if (_categoriesLoadFailed) {
+      return LedgerLoadError(message: '无法读取分类，请重试。', onRetry: _loadCategories);
     }
 
     return Column(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +8,7 @@ import '../models/summary.dart';
 import '../utils/icons.dart';
 import '../utils/money.dart';
 import '../utils/motion.dart';
+import 'ledger_load_error.dart';
 import 'month_switcher.dart';
 
 class StatsPage extends StatefulWidget {
@@ -31,6 +34,8 @@ class StatsPageState extends State<StatsPage> {
   MonthlySummary _summary = MonthlySummary.empty;
   List<CategoryAggregate> _aggregates = const [];
   bool _loading = true;
+  bool _loadFailed = false;
+  int _requestId = 0;
 
   @override
   void initState() {
@@ -47,21 +52,34 @@ class StatsPageState extends State<StatsPage> {
   }
 
   Future<void> reload() async {
-    setState(() => _loading = true);
-    final results = await Future.wait([
-      _repo.categoryAggregates(
-        year: widget.year,
-        month: widget.month,
-        type: _statsType,
-      ),
-      _repo.monthlySummary(widget.year, widget.month),
-    ]);
-    if (!mounted) return;
+    final request = ++_requestId;
     setState(() {
-      _aggregates = results[0] as List<CategoryAggregate>;
-      _summary = results[1] as MonthlySummary;
-      _loading = false;
+      _loading = true;
+      _loadFailed = false;
     });
+    try {
+      final (aggregates, summary) = await (
+        _repo.categoryAggregates(
+          year: widget.year,
+          month: widget.month,
+          type: _statsType,
+        ),
+        _repo.monthlySummary(widget.year, widget.month),
+      ).wait;
+      if (!mounted || request != _requestId) return;
+      setState(() {
+        _aggregates = aggregates;
+        _summary = summary;
+        _loading = false;
+      });
+    } catch (error) {
+      debugPrint('读取统计失败: $error');
+      if (!mounted || request != _requestId) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
   }
 
   int get _totalCents => _aggregates.fold(0, (sum, a) => sum + a.totalCents);
@@ -77,11 +95,24 @@ class StatsPageState extends State<StatsPage> {
           onChanged: widget.onMonthChanged,
         ),
         _buildTypeSwitcher(),
-        _buildOverview(),
-        const SizedBox(height: 8),
-        _buildChartCard(),
-        const SizedBox(height: 8),
-        if (!_loading && _aggregates.isEmpty) _buildEmpty() else _buildRanking(),
+        if (_loading)
+          const SizedBox(
+            height: 220,
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_loadFailed)
+          LedgerLoadError(message: '无法读取统计，请重试。', onRetry: reload)
+        else ...[
+          _buildOverview(),
+          const SizedBox(height: 8),
+          if (_aggregates.isEmpty)
+            _buildEmpty()
+          else ...[
+            _buildChartCard(),
+            const SizedBox(height: 8),
+            _buildRanking(),
+          ],
+        ],
       ],
     );
   }
@@ -117,9 +148,18 @@ class StatsPageState extends State<StatsPage> {
         padding: const EdgeInsets.symmetric(vertical: 16),
         child: Row(
           children: [
-            _OverviewItem(label: '总支出', value: Money.centsToYuan(_summary.expenseCents)),
-            _OverviewItem(label: '总收入', value: Money.centsToYuan(_summary.incomeCents)),
-            _OverviewItem(label: '结余', value: Money.centsToYuan(_summary.balanceCents)),
+            _OverviewItem(
+              label: '总支出',
+              value: Money.centsToYuan(_summary.expenseCents),
+            ),
+            _OverviewItem(
+              label: '总收入',
+              value: Money.centsToYuan(_summary.incomeCents),
+            ),
+            _OverviewItem(
+              label: '结余',
+              value: Money.centsToYuan(_summary.balanceCents),
+            ),
             _OverviewItem(label: '笔数', value: '${_summary.count}'),
           ],
         ),
@@ -128,16 +168,6 @@ class StatsPageState extends State<StatsPage> {
   }
 
   Widget _buildChartCard() {
-    if (_loading) {
-      return const SizedBox(
-        height: 220,
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
-    if (_aggregates.isEmpty) {
-      return const SizedBox(height: 120);
-    }
-
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       child: Padding(
@@ -293,9 +323,8 @@ class _OverviewItem extends StatelessWidget {
             child: Text(
               value,
               key: ValueKey(value),
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
         ],

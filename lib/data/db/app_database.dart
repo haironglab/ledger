@@ -11,7 +11,16 @@ class AppDatabase {
   Future<Database>? _dbFuture;
 
   /// 获取全局唯一 Database 实例（防止并发重复初始化）
-  Future<Database> get database => _dbFuture ??= _initDatabase();
+  Future<Database> get database => _dbFuture ??= _openDatabase();
+
+  Future<Database> _openDatabase() async {
+    try {
+      return await _initDatabase();
+    } catch (_) {
+      _dbFuture = null;
+      rethrow;
+    }
+  }
 
   Future<Database> _initDatabase() async {
     final dbDir = await getDatabasesPath();
@@ -105,18 +114,96 @@ class AppDatabase {
   }
 
   static const List<Map<String, Object>> _defaultCategories = [
-  {'name': '餐饮', 'type': 'expense', 'icon': 'restaurant', 'color': 0xFFFF7043, 'sort_order': 1},
-  {'name': '交通', 'type': 'expense', 'icon': 'directions_bus', 'color': 0xFF42A5F5, 'sort_order': 2},
-  {'name': '购物', 'type': 'expense', 'icon': 'shopping_bag', 'color': 0xFFEC407A, 'sort_order': 3},
-  {'name': '居住', 'type': 'expense', 'icon': 'home', 'color': 0xFF8D6E63, 'sort_order': 4},
-  {'name': '娱乐', 'type': 'expense', 'icon': 'sports_esports', 'color': 0xFFAB47BC, 'sort_order': 5},
-  {'name': '医疗', 'type': 'expense', 'icon': 'local_hospital', 'color': 0xFFEF5350, 'sort_order': 6},
-  {'name': '学习', 'type': 'expense', 'icon': 'menu_book', 'color': 0xFF5C6BC0, 'sort_order': 7},
-  {'name': '其他支出', 'type': 'expense', 'icon': 'more_horiz', 'color': 0xFF78909C, 'sort_order': 8},
-  {'name': '工资', 'type': 'income', 'icon': 'payments', 'color': 0xFF26A69A, 'sort_order': 1},
-  {'name': '兼职', 'type': 'income', 'icon': 'work', 'color': 0xFF66BB6A, 'sort_order': 2},
-  {'name': '理财', 'type': 'income', 'icon': 'trending_up', 'color': 0xFFFFA726, 'sort_order': 3},
-  {'name': '红包', 'type': 'income', 'icon': 'redeem', 'color': 0xFFEF5350, 'sort_order': 4},
-  {'name': '其他收入', 'type': 'income', 'icon': 'more_horiz', 'color': 0xFF78909C, 'sort_order': 5},
+    {
+      'name': '餐饮',
+      'type': 'expense',
+      'icon': 'restaurant',
+      'color': 0xFFFF7043,
+      'sort_order': 1,
+    },
+    {
+      'name': '交通',
+      'type': 'expense',
+      'icon': 'directions_bus',
+      'color': 0xFF42A5F5,
+      'sort_order': 2,
+    },
+    {
+      'name': '购物',
+      'type': 'expense',
+      'icon': 'shopping_bag',
+      'color': 0xFFEC407A,
+      'sort_order': 3,
+    },
+    {
+      'name': '居住',
+      'type': 'expense',
+      'icon': 'home',
+      'color': 0xFF8D6E63,
+      'sort_order': 4,
+    },
+    {
+      'name': '娱乐',
+      'type': 'expense',
+      'icon': 'sports_esports',
+      'color': 0xFFAB47BC,
+      'sort_order': 5,
+    },
+    {
+      'name': '医疗',
+      'type': 'expense',
+      'icon': 'local_hospital',
+      'color': 0xFFEF5350,
+      'sort_order': 6,
+    },
+    {
+      'name': '学习',
+      'type': 'expense',
+      'icon': 'menu_book',
+      'color': 0xFF5C6BC0,
+      'sort_order': 7,
+    },
+    {
+      'name': '其他支出',
+      'type': 'expense',
+      'icon': 'more_horiz',
+      'color': 0xFF78909C,
+      'sort_order': 8,
+    },
+    {
+      'name': '工资',
+      'type': 'income',
+      'icon': 'payments',
+      'color': 0xFF26A69A,
+      'sort_order': 1,
+    },
+    {
+      'name': '兼职',
+      'type': 'income',
+      'icon': 'work',
+      'color': 0xFF66BB6A,
+      'sort_order': 2,
+    },
+    {
+      'name': '理财',
+      'type': 'income',
+      'icon': 'trending_up',
+      'color': 0xFFFFA726,
+      'sort_order': 3,
+    },
+    {
+      'name': '红包',
+      'type': 'income',
+      'icon': 'redeem',
+      'color': 0xFFEF5350,
+      'sort_order': 4,
+    },
+    {
+      'name': '其他收入',
+      'type': 'income',
+      'icon': 'more_horiz',
+      'color': 0xFF78909C,
+      'sort_order': 5,
+    },
   ];
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/dao/ledger_repository.dart';
@@ -10,6 +12,7 @@ import '../utils/money.dart';
 import '../utils/motion.dart';
 import 'add_edit_transaction_page.dart';
 import 'confirm_delete_transaction.dart';
+import 'ledger_load_error.dart';
 import 'month_switcher.dart';
 import 'pressable.dart';
 import 'routes.dart';
@@ -43,11 +46,12 @@ class TransactionsPageState extends State<TransactionsPage> {
   String? _filterType; // null = 全部
   int? _filterCategoryId; // null = 全部分类
   bool _loading = true;
+  bool _loadFailed = false;
+  int _requestId = 0;
 
   @override
   void initState() {
     super.initState();
-    _loadCategories();
     reload();
   }
 
@@ -59,30 +63,47 @@ class TransactionsPageState extends State<TransactionsPage> {
     }
   }
 
-  Future<void> _loadCategories() async {
-    final expense = await _repo.categoriesOfType('expense');
-    final income = await _repo.categoriesOfType('income');
-    if (!mounted) return;
-    setState(() => _allCategories = [...expense, ...income]);
+  Future<List<Category>> _loadCategories() async {
+    if (_allCategories.isNotEmpty) return _allCategories;
+    final (expense, income) = await (
+      _repo.categoriesOfType('expense'),
+      _repo.categoriesOfType('income'),
+    ).wait;
+    return [...expense, ...income];
   }
 
   Future<void> reload() async {
-    setState(() => _loading = true);
-    final results = await Future.wait([
-      _repo.queryTransactions(
-        year: widget.year,
-        month: widget.month,
-        type: _filterType,
-        categoryId: _filterCategoryId,
-      ),
-      _repo.monthlySummary(widget.year, widget.month),
-    ]);
-    if (!mounted) return;
+    final request = ++_requestId;
     setState(() {
-      _transactions = results[0] as List<TransactionWithCategory>;
-      _summary = results[1] as MonthlySummary;
-      _loading = false;
+      _loading = true;
+      _loadFailed = false;
     });
+    try {
+      final (transactions, summary, categories) = await (
+        _repo.queryTransactions(
+          year: widget.year,
+          month: widget.month,
+          type: _filterType,
+          categoryId: _filterCategoryId,
+        ),
+        _repo.monthlySummary(widget.year, widget.month),
+        _loadCategories(),
+      ).wait;
+      if (!mounted || request != _requestId) return;
+      setState(() {
+        _transactions = transactions;
+        _summary = summary;
+        _allCategories = categories;
+        _loading = false;
+      });
+    } catch (error) {
+      debugPrint('读取账单失败: $error');
+      if (!mounted || request != _requestId) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
   }
 
   Future<void> _openEdit(TransactionRecord record) async {
@@ -116,7 +137,7 @@ class TransactionsPageState extends State<TransactionsPage> {
           month: widget.month,
           onChanged: widget.onMonthChanged,
         ),
-        _SummaryCard(summary: _summary),
+        if (!_loading && !_loadFailed) _SummaryCard(summary: _summary),
         _buildFilterBar(),
         Expanded(child: _buildList()),
       ],
@@ -165,6 +186,9 @@ class TransactionsPageState extends State<TransactionsPage> {
   Widget _buildList() {
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
+    }
+    if (_loadFailed) {
+      return LedgerLoadError(message: '无法读取账单，请重试。', onRetry: reload);
     }
     if (_transactions.isEmpty) {
       return Center(

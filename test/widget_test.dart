@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ledger_app/data/dao/ledger_repository.dart';
 import 'package:ledger_app/data/db/app_database.dart';
@@ -5,6 +7,7 @@ import 'package:ledger_app/main.dart';
 import 'package:ledger_app/models/transaction.dart';
 import 'package:ledger_app/utils/date_util.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sqflite/sqflite.dart';
 
 import 'helpers/test_db.dart';
 
@@ -71,6 +74,44 @@ void main() {
     expect(find.text('明细'), findsNWidgets(2));
     expect(find.text(emptyList), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsOneWidget);
+  });
+
+  ledgerWidgetTest('startup can retry a failed database open', (tester) async {
+    final path = await getDatabasesPath();
+    final blocker = await File('$path/blocker').create();
+    await databaseFactory.setDatabasesPath(blocker.path);
+    await showApp(tester);
+
+    expect(find.text('无法打开本地账本，请重试。'), findsOneWidget);
+    expect(find.text(emptyList), findsNothing);
+    await databaseFactory.setDatabasesPath(path);
+    await tester.tap(find.text('重试'));
+    await settle(tester);
+    expect(find.text(emptyList), findsOneWidget);
+  });
+
+  ledgerWidgetTest('query failures are not shown as an empty ledger', (
+    tester,
+  ) async {
+    await seedExpense();
+    final db = await AppDatabase.instance.database;
+    await db.execute('ALTER TABLE transactions RENAME TO hidden_transactions');
+    await showApp(tester);
+
+    expect(find.text('无法读取账单，请重试。'), findsOneWidget);
+    expect(find.text(emptyList), findsNothing);
+    await openStats(tester);
+    expect(find.text('无法读取统计，请重试。'), findsOneWidget);
+
+    await db.execute('ALTER TABLE hidden_transactions RENAME TO transactions');
+    await tester.tap(find.text('重试'));
+    await settle(tester);
+    expect(find.text('100.0% · 1 笔'), findsOneWidget);
+    await tester.tap(find.text('明细'));
+    await settle(tester);
+    await tester.tap(find.text('重试'));
+    await settle(tester);
+    expect(row, findsOneWidget);
   });
 
   ledgerWidgetTest('swipe deletes after one confirmation and refreshes stats', (

@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ledger_app/data/dao/ledger_repository.dart';
+import 'package:ledger_app/data/db/app_database.dart';
+import 'package:ledger_app/models/category.dart';
 import 'package:ledger_app/models/transaction.dart';
 
 import 'helpers/test_db.dart';
@@ -56,4 +58,42 @@ void main() {
     expect(aggregates.first.totalCents, 1250);
     expect(aggregates.first.count, 1);
   });
+
+  test(
+    'reopened database preserves records and applies combined filters',
+    () async {
+      final expenses = await repo.categoriesOfType('expense');
+      final income = (await repo.categoriesOfType('income')).first;
+      Future<int> insert(Category category, String date) =>
+          repo.insertTransaction(
+            TransactionRecord(
+              id: 0,
+              type: category.type,
+              amountCents: 250,
+              categoryId: category.id,
+              occurredAt: date,
+              note: '',
+              createdAt: 1,
+            ),
+          );
+
+      final target = await insert(expenses.first, '2026-11-30');
+      await insert(expenses[1], '2026-11-30');
+      await insert(expenses.first, '2026-12-01');
+      await insert(income, '2026-11-30');
+      await AppDatabase.instance.close();
+
+      final rows = await repo.queryTransactions(
+        year: 2026,
+        month: 11,
+        type: 'expense',
+        categoryId: expenses.first.id,
+      );
+      expect(rows.map((row) => row.transaction.id), [target]);
+      final summary = await repo.monthlySummary(2026, 11);
+      expect(summary.expenseCents, 500);
+      expect(summary.incomeCents, 250);
+      expect(summary.count, 3);
+    },
+  );
 }
