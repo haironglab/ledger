@@ -8,7 +8,8 @@ QingJi is a local-first, ad-free personal expense tracker that helps you record 
 
 <b>Privacy &amp; Security</b>
 
-• All data stays on your device (SQLite); no account and no network access required
+• Your ledger stays on this device (SQLite) and is excluded from Android backup and device transfer; no account or network access required
+• Export is not yet available. Uninstalling the app or clearing its data deletes your ledger
 • No personal data is collected or uploaded
 • Requests only minimal permissions
 
