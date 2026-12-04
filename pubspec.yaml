@@ -1,6 +1,6 @@
 name: ledger_app
 description: "轻记：纯本地、轻量的个人记账 App。"
-repository: https://github.com/ndopen/qingji
+repository: https://github.com/haironglab/ledger
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

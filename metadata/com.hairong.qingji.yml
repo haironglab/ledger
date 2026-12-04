@@ -4,15 +4,15 @@ Categories:
   - Money
 License: GPL-3.0-only
 AuthorName: ndopen
-SourceCode: https://github.com/ndopen/qingji
-IssueTracker: https://github.com/ndopen/qingji/issues
-Changelog: https://github.com/ndopen/qingji/releases
+SourceCode: https://github.com/haironglab/ledger
+IssueTracker: https://github.com/haironglab/ledger/issues
+Changelog: https://github.com/haironglab/ledger/releases
 
 AutoName: 轻记
 Summary: 纯本地、无广告、无需登录的个人记账应用
 
 RepoType: git
-Repo: https://github.com/ndopen/qingji
+Repo: https://github.com/haironglab/ledger
 
 Builds:
   - versionName: 1.0.0
