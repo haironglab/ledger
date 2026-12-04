@@ -11,11 +11,7 @@ class PressableScale extends StatefulWidget {
   final Widget child;
   final bool enabled;
 
-  const PressableScale({
-    super.key,
-    required this.child,
-    this.enabled = true,
-  });
+  const PressableScale({super.key, required this.child, this.enabled = true});
 
   @override
   State<PressableScale> createState() => _PressableScaleState();

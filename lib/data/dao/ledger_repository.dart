@@ -108,12 +108,15 @@ class LedgerRepository {
   /// 月度收支汇总（总支出、总收入、总笔数）。
   Future<MonthlySummary> monthlySummary(int year, int month) async {
     final db = await _db;
-    final rows = await db.rawQuery('''
+    final rows = await db.rawQuery(
+      '''
       SELECT type, SUM(amount_cents) AS total, COUNT(*) AS cnt
       FROM transactions
       WHERE occurred_at LIKE ?
       GROUP BY type
-    ''', [DateUtil.monthPrefix(year, month)]);
+    ''',
+      [DateUtil.monthPrefix(year, month)],
+    );
 
     var expense = 0;
     var income = 0;
@@ -142,7 +145,8 @@ class LedgerRepository {
     required String type,
   }) async {
     final db = await _db;
-    final rows = await db.rawQuery('''
+    final rows = await db.rawQuery(
+      '''
       SELECT
         c.id, c.name, c.type, c.icon, c.color, c.sort_order,
         SUM(t.amount_cents) AS total_cents, COUNT(*) AS cnt
@@ -151,7 +155,9 @@ class LedgerRepository {
       WHERE t.occurred_at LIKE ? AND t.type = ?
       GROUP BY t.category_id
       ORDER BY total_cents DESC
-    ''', [DateUtil.monthPrefix(year, month), type]);
+    ''',
+      [DateUtil.monthPrefix(year, month), type],
+    );
 
     return rows.map((row) {
       return CategoryAggregate(
