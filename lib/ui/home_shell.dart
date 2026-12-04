@@ -38,13 +38,14 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Future<void> _openAdd() async {
-    final saved = await Navigator.of(context).push<bool>(
-      slideUpRoute(const AddEditTransactionPage()),
-    );
-    if (saved == true) {
-      _transactionsKey.currentState?.reload();
-      _statsKey.currentState?.reload();
-    }
+    final saved = await Navigator.of(context)
+        .push<bool>(slideUpRoute(const AddEditTransactionPage()));
+    if (saved == true && mounted) _refreshLedger();
+  }
+
+  void _refreshLedger() {
+    _transactionsKey.currentState?.reload();
+    _statsKey.currentState?.reload();
   }
 
   @override
@@ -59,6 +60,7 @@ class _HomeShellState extends State<HomeShell> {
             year: _year,
             month: _month,
             onMonthChanged: _onMonthChanged,
+            onLedgerChanged: _refreshLedger,
           ),
           StatsPage(
             key: _statsKey,

@@ -6,8 +6,8 @@ import 'helpers/test_db.dart';
 
 void main() {
   setUpAll(initTestDatabase);
-  setUp(resetTestDatabase);
-  tearDown(resetTestDatabase);
+  setUp(setUpTestDatabase);
+  tearDown(tearDownTestDatabase);
 
   final repo = LedgerRepository.instance;
 
@@ -23,15 +23,17 @@ void main() {
     final category = cats.first;
 
     final now = DateTime(2026, 11, 26);
-    final id = await repo.insertTransaction(TransactionRecord(
-      id: 0,
-      type: 'expense',
-      amountCents: 1250,
-      categoryId: category.id,
-      occurredAt: '2026-11-26',
-      note: '测试',
-      createdAt: now.millisecondsSinceEpoch,
-    ));
+    final id = await repo.insertTransaction(
+      TransactionRecord(
+        id: 0,
+        type: 'expense',
+        amountCents: 1250,
+        categoryId: category.id,
+        occurredAt: '2026-11-26',
+        note: '测试',
+        createdAt: now.millisecondsSinceEpoch,
+      ),
+    );
     expect(id, greaterThan(0));
 
     final list = await repo.queryTransactions(year: 2026, month: 11);
@@ -45,7 +47,11 @@ void main() {
     expect(summary.balanceCents, -1250);
     expect(summary.count, 1);
 
-    final aggregates = await repo.categoryAggregates(year: 2026, month: 11, type: 'expense');
+    final aggregates = await repo.categoryAggregates(
+      year: 2026,
+      month: 11,
+      type: 'expense',
+    );
     expect(aggregates.length, 1);
     expect(aggregates.first.totalCents, 1250);
     expect(aggregates.first.count, 1);

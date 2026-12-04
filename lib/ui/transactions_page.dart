@@ -9,6 +9,7 @@ import '../utils/icons.dart';
 import '../utils/money.dart';
 import '../utils/motion.dart';
 import 'add_edit_transaction_page.dart';
+import 'confirm_delete_transaction.dart';
 import 'month_switcher.dart';
 import 'pressable.dart';
 import 'routes.dart';
@@ -17,12 +18,14 @@ class TransactionsPage extends StatefulWidget {
   final int year;
   final int month;
   final void Function(int year, int month) onMonthChanged;
+  final VoidCallback onLedgerChanged;
 
   const TransactionsPage({
     super.key,
     required this.year,
     required this.month,
     required this.onMonthChanged,
+    required this.onLedgerChanged,
   });
 
   @override
@@ -31,6 +34,7 @@ class TransactionsPage extends StatefulWidget {
 
 class TransactionsPageState extends State<TransactionsPage> {
   final LedgerRepository _repo = LedgerRepository.instance;
+  final Set<int> _pendingDeletions = {};
 
   List<TransactionWithCategory> _transactions = const [];
   MonthlySummary _summary = MonthlySummary.empty;
@@ -82,38 +86,25 @@ class TransactionsPageState extends State<TransactionsPage> {
   }
 
   Future<void> _openEdit(TransactionRecord record) async {
-    final saved = await Navigator.of(context).push<bool>(
-      slideUpRoute(AddEditTransactionPage(initial: record)),
-    );
-    if (saved == true) reload();
-  }
-
-  Future<bool> _confirmDelete() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除账单'),
-        content: const Text('删除后不可恢复，确定要删除这笔账单吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
-    );
-    return confirmed == true;
+    final saved = await Navigator.of(context)
+        .push<bool>(slideUpRoute(AddEditTransactionPage(initial: record)));
+    if (saved == true && mounted) widget.onLedgerChanged();
   }
 
   Future<void> _delete(TransactionRecord record) async {
-    final ok = await _confirmDelete();
-    if (!ok || !mounted) return;
-    await _repo.deleteTransaction(record.id);
-    reload();
+    if (!_pendingDeletions.add(record.id)) return;
+    try {
+      if (!await confirmDeleteTransaction(context) || !mounted) return;
+      await _repo.deleteTransaction(record.id);
+      if (mounted) widget.onLedgerChanged();
+    } catch (error) {
+      debugPrint('删除账单失败: $error');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('删除失败，账单未移除，请重试')));
+    } finally {
+      _pendingDeletions.remove(record.id);
+    }
   }
 
   @override
@@ -156,15 +147,9 @@ class TransactionsPageState extends State<TransactionsPage> {
           DropdownButton<int?>(
             value: _filterCategoryId,
             items: [
-              const DropdownMenuItem<int?>(
-                value: null,
-                child: Text('全部分类'),
-              ),
+              const DropdownMenuItem<int?>(value: null, child: Text('全部分类')),
               ..._allCategories.map(
-                (c) => DropdownMenuItem<int?>(
-                  value: c.id,
-                  child: Text(c.name),
-                ),
+                (c) => DropdownMenuItem<int?>(value: c.id, child: Text(c.name)),
               ),
             ],
             onChanged: (value) {
@@ -250,13 +235,18 @@ class TransactionsPageState extends State<TransactionsPage> {
   Widget _buildItem(TransactionWithCategory item) {
     final t = item.transaction;
     final color = Color(item.category.color);
-    final amountColor = t.type == 'expense' ? Colors.red.shade600 : Colors.teal.shade600;
+    final amountColor = t.type == 'expense'
+        ? Colors.red.shade600
+        : Colors.teal.shade600;
 
     return Dismissible(
       key: ValueKey(t.id),
       direction: DismissDirection.endToStart,
-      confirmDismiss: (_) => _confirmDelete(),
-      onDismissed: (_) => _delete(t),
+      confirmDismiss: (_) async {
+        // 仅在写入成功后通过刷新移除该行；取消或失败时复位滑动。
+        await _delete(t);
+        return false;
+      },
       background: Container(
         color: Colors.red.shade400,
         alignment: Alignment.centerRight,
@@ -267,7 +257,11 @@ class TransactionsPageState extends State<TransactionsPage> {
         child: ListTile(
           leading: CircleAvatar(
             backgroundColor: color.withValues(alpha: 0.15),
-            child: Icon(categoryIcon(item.category.icon), color: color, size: 20),
+            child: Icon(
+              categoryIcon(item.category.icon),
+              color: color,
+              size: 20,
+            ),
           ),
           title: Text(item.category.name),
           subtitle: t.note.isEmpty ? null : Text(t.note),
@@ -340,7 +334,9 @@ class _SummaryCard extends StatelessWidget {
           _SummaryItem(
             label: '结余',
             value: Money.centsToYuan(summary.balanceCents),
-            color: summary.balanceCents < 0 ? Colors.red.shade600 : Colors.teal.shade700,
+            color: summary.balanceCents < 0
+                ? Colors.red.shade600
+                : Colors.teal.shade700,
           ),
         ],
       ),
@@ -353,7 +349,11 @@ class _SummaryItem extends StatelessWidget {
   final String value;
   final Color color;
 
-  const _SummaryItem({required this.label, required this.value, required this.color});
+  const _SummaryItem({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -371,10 +371,8 @@ class _SummaryItem extends StatelessWidget {
             child: Text(
               value,
               key: ValueKey(value),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w600,
-                  ),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(color: color, fontWeight: FontWeight.w600),
             ),
           ),
         ],

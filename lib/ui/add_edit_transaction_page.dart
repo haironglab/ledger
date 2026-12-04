@@ -7,6 +7,7 @@ import '../utils/date_util.dart';
 import '../utils/icons.dart';
 import '../utils/money.dart';
 import '../utils/motion.dart';
+import 'confirm_delete_transaction.dart';
 import 'pressable.dart';
 
 /// 记一笔页面：新增与编辑复用。
@@ -100,6 +101,7 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
   }
 
   Future<void> _save() async {
+    if (_saving || _loadingCategories) return;
     final cents = Money.parseYuanToCents(_amountController.text);
     if (cents == null) {
       _showMessage('请输入大于 0、最多两位小数的金额');
@@ -119,7 +121,8 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
         categoryId: _selectedCategoryId!,
         occurredAt: DateUtil.format(_date),
         note: _noteController.text.trim(),
-        createdAt: widget.initial?.createdAt ?? DateTime.now().millisecondsSinceEpoch,
+        createdAt:
+            widget.initial?.createdAt ?? DateTime.now().millisecondsSinceEpoch,
       );
 
       if (_isEdit) {
@@ -138,33 +141,26 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
 
   Future<void> _delete() async {
     final id = widget.initial?.id;
-    if (id == null) return;
+    if (id == null || _saving) return;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除账单'),
-        content: const Text('删除后不可恢复，确定要删除这笔账单吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
-    await _repo.deleteTransaction(id);
-    if (mounted) Navigator.pop(context, true);
+    setState(() => _saving = true);
+    try {
+      if (!await confirmDeleteTransaction(context) || !mounted) return;
+      await _repo.deleteTransaction(id);
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      debugPrint('删除账单失败: $error');
+      if (mounted) _showMessage('删除失败，账单未移除，请重试');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PopScope(canPop: !_saving, child: _buildScaffold());
+
+  Widget _buildScaffold() {
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEdit ? '编辑账单' : '记一笔'),
@@ -173,7 +169,7 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
             IconButton(
               icon: const Icon(Icons.delete_outline),
               tooltip: '删除',
-              onPressed: _delete,
+              onPressed: _saving ? null : _delete,
             ),
         ],
       ),
@@ -203,7 +199,7 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
                   borderRadius: BorderRadius.circular(16),
                 ),
               ),
-              onPressed: _saving ? null : _save,
+              onPressed: _saving || _loadingCategories ? null : _save,
               child: _saving
                   ? const SizedBox(
                       width: 20,
@@ -314,23 +310,19 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
     return TextField(
       controller: _amountController,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      style: Theme.of(context)
-          .textTheme
-          .headlineMedium
+      style: Theme.of(context).textTheme.headlineMedium
           ?.copyWith(fontWeight: FontWeight.w600),
       decoration: InputDecoration(
         labelText: '金额',
         prefixText: '¥ ',
-        prefixStyle: Theme.of(context)
-            .textTheme
-            .titleLarge
+        prefixStyle: Theme.of(context).textTheme.titleLarge
             ?.copyWith(color: Theme.of(context).colorScheme.primary),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
         hintText: '0.00',
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 20,
+        ),
       ),
     );
   }
