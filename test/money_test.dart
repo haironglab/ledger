@@ -25,5 +25,12 @@ void main() {
     test('非数字不合法', () => expect(Money.parseYuanToCents('abc'), isNull));
     test('上限合法', () => expect(Money.parseYuanToCents('9999999.99'), 999999999));
     test('超过上限不合法', () => expect(Money.parseYuanToCents('10000000'), isNull));
+    test('超长数字返回 null 而不是抛异常', () {
+      expect(Money.parseYuanToCents('9' * 310), isNull);
+    });
+    test('金额以分为单位精确解析', () {
+      expect(Money.parseYuanToCents(' 0000001.01 '), 101);
+      expect(Money.parseYuanToCents('0.01'), 1);
+    });
   });
 }

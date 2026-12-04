@@ -15,28 +15,24 @@ class MonthSwitcher extends StatelessWidget {
     required this.onChanged,
   });
 
-  void _shift(int delta) {
-    var y = year;
-    var m = month + delta;
-    if (m < 1) {
-      m = 12;
-      y -= 1;
-    } else if (m > 12) {
-      m = 1;
-      y += 1;
+  VoidCallback? _shiftMonth(int delta) {
+    final next = DateTime(year, month + delta);
+    if (next.isBefore(DateUtil.firstSupportedDate) ||
+        next.isAfter(DateUtil.lastSupportedDate)) {
+      return null;
     }
-    onChanged(y, m);
+    return () => onChanged(next.year, next.month);
   }
 
   Future<void> _pick(BuildContext context) async {
     final picked = await showDatePicker(
       context: context,
-      initialDate: DateTime(year, month),
-      firstDate: DateTime(2000, 1),
-      lastDate: DateTime(2100, 12),
+      initialDate: DateUtil.clampToSupportedDate(DateTime(year, month)),
+      firstDate: DateUtil.firstSupportedDate,
+      lastDate: DateUtil.lastSupportedDate,
       helpText: '选择月份',
     );
-    if (picked != null) {
+    if (picked != null && context.mounted) {
       onChanged(picked.year, picked.month);
     }
   }
@@ -49,7 +45,7 @@ class MonthSwitcher extends StatelessWidget {
         IconButton(
           icon: const Icon(Icons.chevron_left),
           tooltip: '上个月',
-          onPressed: () => _shift(-1),
+          onPressed: _shiftMonth(-1),
         ),
         TextButton(
           onPressed: () => _pick(context),
@@ -61,7 +57,7 @@ class MonthSwitcher extends StatelessWidget {
         IconButton(
           icon: const Icon(Icons.chevron_right),
           tooltip: '下个月',
-          onPressed: () => _shift(1),
+          onPressed: _shiftMonth(1),
         ),
       ],
     );

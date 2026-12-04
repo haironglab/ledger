@@ -29,7 +29,7 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
   final TextEditingController _noteController = TextEditingController();
 
   String _type = 'expense';
-  DateTime _date = DateTime.now();
+  DateTime _date = DateUtil.clampToSupportedDate(DateTime.now());
   List<Category> _categories = const [];
   int? _selectedCategoryId;
   bool _loadingCategories = true;
@@ -90,12 +90,12 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date,
-      firstDate: DateTime(2000, 1),
-      lastDate: DateTime(2100, 12),
+      initialDate: DateUtil.clampToSupportedDate(_date),
+      firstDate: DateUtil.firstSupportedDate,
+      lastDate: DateUtil.lastSupportedDate,
       helpText: '选择账单日期',
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() => _date = picked);
     }
   }
@@ -104,7 +104,7 @@ class _AddEditTransactionPageState extends State<AddEditTransactionPage> {
     if (_saving || _loadingCategories) return;
     final cents = Money.parseYuanToCents(_amountController.text);
     if (cents == null) {
-      _showMessage('请输入大于 0、最多两位小数的金额');
+      _showMessage('请输入大于 0、不超过 9,999,999.99 且最多两位小数的金额');
       return;
     }
     if (_selectedCategoryId == null) {

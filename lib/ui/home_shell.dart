@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../utils/date_util.dart';
 import 'add_edit_transaction_page.dart';
 import 'routes.dart';
 import 'stats_page.dart';
@@ -25,7 +26,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
+    final now = DateUtil.clampToSupportedDate(DateTime.now());
     _year = now.year;
     _month = now.month;
   }

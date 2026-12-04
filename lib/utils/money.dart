@@ -2,6 +2,7 @@
 class Money {
   /// 单笔上限 9,999,999.99 元，即 999,999,999 分。
   static const int maxAmountCents = 999999999;
+  static final _yuanPattern = RegExp(r'^(\d+)(?:\.(\d{1,2}))?$');
 
   /// 分 → 元字符串（不含符号），如 `12345` → `123.45`。
   static String centsToYuan(int cents) {
@@ -26,15 +27,14 @@ class Money {
   /// 校验规则（与 MVP 对齐）：非空、> 0、最多 2 位小数、不超过上限。
   /// 非法输入返回 `null`。
   static int? parseYuanToCents(String input) {
-    final text = input.trim();
-    if (text.isEmpty) return null;
-    if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(text)) return null;
+    final match = _yuanPattern.firstMatch(input.trim());
+    if (match == null) return null;
 
-    final value = double.tryParse(text);
-    if (value == null || value <= 0) return null;
+    final yuan = int.tryParse(match[1]!);
+    if (yuan == null || yuan > maxAmountCents ~/ 100) return null;
 
-    final cents = (value * 100).round();
-    if (cents <= 0 || cents > maxAmountCents) return null;
-    return cents;
+    final fen = int.parse((match[2] ?? '').padRight(2, '0'));
+    final cents = yuan * 100 + fen;
+    return cents > 0 && cents <= maxAmountCents ? cents : null;
   }
 }

@@ -1,7 +1,23 @@
 /// 日期工具：账单日期统一按设备本地日期处理，避免 UTC 时区偏移。
 class DateUtil {
+  static final firstSupportedDate = DateTime(2000);
+  static final lastSupportedDate = DateTime(2100, 12, 31);
+
+  static DateTime clampToSupportedDate(DateTime date) {
+    final day = DateTime(date.year, date.month, date.day);
+    if (day.isBefore(firstSupportedDate)) return firstSupportedDate;
+    if (day.isAfter(lastSupportedDate)) return lastSupportedDate;
+    return day;
+  }
+
   static const List<String> _weekdays = [
-    '周一', '周二', '周三', '周四', '周五', '周六', '周日',
+    '周一',
+    '周二',
+    '周三',
+    '周四',
+    '周五',
+    '周六',
+    '周日',
   ];
 
   /// `DateTime` → `YYYY-MM-DD` 本地日期字符串。
